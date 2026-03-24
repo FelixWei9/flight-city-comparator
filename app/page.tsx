@@ -46,10 +46,10 @@ const US_WEST_COAST = ["LAX", "SFO", "SEA", "SAN", "LAS", "SJC"];
 const POPULAR_ORIGIN_FILTERS = ["全部", ...CHINA_MAIN_AIRPORTS] as const;
 
 const cardStyle: React.CSSProperties = {
-  background: "#fff",
+  background: "var(--card-bg)",
   borderRadius: 16,
   padding: 20,
-  boxShadow: "0 2px 12px rgba(0,0,0,0.06)",
+  boxShadow: "var(--shadow)",
 };
 
 function formatPrice(price: number, currency = "USD") {
@@ -233,22 +233,30 @@ export default function Page() {
   }
 
   return (
-    <main style={{ minHeight: "100vh", background: "#f8fafc", padding: 32 }}>
-      <style>{globalSpinStyle}</style>
+    <main
+      style={{
+        minHeight: "100vh",
+        background: "var(--page-bg)",
+        padding: 32,
+        color: "var(--text)",
+        transition: "background 0.2s ease, color 0.2s ease",
+      }}
+    >
+      <style>{globalSpinStyle + themeCss}</style>
       <div style={{ maxWidth: 1200, margin: "0 auto" }}>
         <h1 style={{ fontSize: 36, fontWeight: 700, marginBottom: 8 }}>
           单程最低票价搜索
         </h1>
-        <p style={{ color: "#475569", marginBottom: 24 }}>
+        <p style={{ color: "var(--text-muted)", marginBottom: 24 }}>
           给定出发范围、目的地范围和单程时间段，自动排序最便宜航班。
         </p>
 
         <div
           style={{
-            background: "#fff",
+            background: "var(--card-bg)",
             borderRadius: 16,
             padding: 20,
-            boxShadow: "0 2px 12px rgba(0,0,0,0.06)",
+            boxShadow: "var(--shadow)",
             marginBottom: 24,
           }}
         >
@@ -270,8 +278,8 @@ export default function Page() {
               marginBottom: 16,
               padding: 14,
               borderRadius: 12,
-              background: "#f8fafc",
-              border: "1px solid #e2e8f0",
+              background: "var(--card-bg-soft)",
+              border: "1px solid var(--border)",
             }}
           >
             <label style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 600 }}>
@@ -349,8 +357,8 @@ export default function Page() {
             onClick={runSearch}
             disabled={loading}
             style={{
-              background: "#0f172a",
-              color: "#fff",
+              background: "var(--button-bg)",
+              color: "var(--button-text)",
               border: "none",
               borderRadius: 12,
               padding: "12px 20px",
@@ -366,9 +374,9 @@ export default function Page() {
         {error && (
           <div
             style={{
-              background: "#fef2f2",
-              border: "1px solid #fecaca",
-              color: "#991b1b",
+              background: "var(--error-bg)",
+              border: "1px solid var(--error-border)",
+              color: "var(--error-text)",
               borderRadius: 12,
               padding: 16,
               marginBottom: 24,
@@ -377,27 +385,27 @@ export default function Page() {
           >
             <div style={{ fontWeight: 700, marginBottom: 6 }}>搜索失败</div>
             <div>{error}</div>
-            {errorHint && <div style={{ marginTop: 8, color: "#7f1d1d" }}>{errorHint}</div>}
+            {errorHint && <div style={{ marginTop: 8, color: "var(--error-text-soft)" }}>{errorHint}</div>}
           </div>
         )}
 
         {(loading || hasSearched) && (
           <div
             style={{
-              background: "#fff",
+              background: "var(--card-bg)",
               borderRadius: 16,
               padding: 20,
-              boxShadow: "0 2px 12px rgba(0,0,0,0.06)",
+              boxShadow: "var(--shadow)",
               marginBottom: 24,
             }}
           >
             <div style={{ fontSize: 20, fontWeight: 700, marginBottom: 12 }}>
               搜索摘要
             </div>
-            <div style={{ color: "#334155", marginBottom: 6 }}>
+            <div style={{ color: "var(--text-muted)", marginBottom: 6 }}>
               航线组合数：{totalRoutesChecked}
             </div>
-            <div style={{ color: "#334155" }}>
+            <div style={{ color: "var(--text-muted)" }}>
               月份组合数：{totalMonthCombosChecked}
             </div>
           </div>
@@ -412,9 +420,9 @@ export default function Page() {
         {loading && (
           <div
             style={{
-              background: "#eff6ff",
-              border: "1px solid #93c5fd",
-              color: "#1d4ed8",
+              background: "var(--loading-bg)",
+              border: "1px solid var(--loading-border)",
+              color: "var(--loading-text)",
               borderRadius: 16,
               padding: 20,
               marginBottom: 24,
@@ -428,8 +436,8 @@ export default function Page() {
                 width: 18,
                 height: 18,
                 borderRadius: "50%",
-                border: "3px solid #93c5fd",
-                borderTopColor: "#1d4ed8",
+                border: "3px solid var(--loading-border)",
+                borderTopColor: "var(--loading-text)",
                 animation: "spin 1s linear infinite",
               }}
             />
@@ -443,9 +451,9 @@ export default function Page() {
         {!loading && hasSearched && results.length === 0 && !error && (
           <div
             style={{
-              background: "#fff7ed",
-              border: "1px solid #fdba74",
-              color: "#9a3412",
+              background: "var(--warning-bg)",
+              border: "1px solid var(--warning-border)",
+              color: "var(--warning-text)",
               borderRadius: 16,
               padding: 20,
               marginBottom: 24,
@@ -462,15 +470,15 @@ export default function Page() {
             style={{
               ...cardStyle,
               marginBottom: 24,
-              background: "linear-gradient(135deg, #f0fdf4 0%, #ecfeff 100%)",
-              border: "1px solid #a7f3d0",
+              background: "var(--recommend-bg)",
+              border: "1px solid var(--recommend-border)",
             }}
           >
-            <div style={{ fontSize: 14, color: "#065f46", marginBottom: 8 }}>自动推荐</div>
+            <div style={{ fontSize: 14, color: "var(--recommend-label)", marginBottom: 8 }}>自动推荐</div>
             <div style={{ fontSize: 26, fontWeight: 800, marginBottom: 8 }}>
               推荐从 {airportLabel(recommendedOrigin.origin)} 出发
             </div>
-            <div style={{ color: "#134e4a", lineHeight: 1.8 }}>
+            <div style={{ color: "var(--recommend-text)", lineHeight: 1.8 }}>
               当前筛选条件下，这个出发机场的最低价最好：
               <strong> {formatPrice(recommendedOrigin.price, recommendedOrigin.currency)}</strong>
               ，目的地为 {airportLabel(recommendedOrigin.destination)}，
@@ -493,8 +501,8 @@ export default function Page() {
                     padding: "10px 14px",
                     cursor: "pointer",
                     fontWeight: 600,
-                    background: originFilter === code ? "#0f172a" : "#e2e8f0",
-                    color: originFilter === code ? "#fff" : "#0f172a",
+                    background: originFilter === code ? "var(--button-bg)" : "var(--chip-bg)",
+                    color: originFilter === code ? "var(--button-text)" : "var(--chip-text)",
                   }}
                 >
                   {code === "全部" ? code : airportLabel(code)}
@@ -509,42 +517,42 @@ export default function Page() {
             <div
               key={index}
               style={{
-                background: "#fff",
+                background: "var(--card-bg)",
                 borderRadius: 16,
                 padding: 20,
-                boxShadow: "0 2px 12px rgba(0,0,0,0.06)",
+                boxShadow: "var(--shadow)",
               }}
             >
               <div style={{ display: "flex", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
                 <div>
-                  <div style={{ fontSize: 14, color: "#64748b", marginBottom: 6 }}>
+                  <div style={{ fontSize: 14, color: "var(--text-muted)", marginBottom: 6 }}>
                     第 {index + 1} 条
                   </div>
                   <div style={{ fontSize: 24, fontWeight: 700, marginBottom: 8 }}>
                     {airportLabel(item.origin)} → {airportLabel(item.destination)}
                   </div>
-                  <div style={{ color: "#334155", marginBottom: 6 }}>
+                  <div style={{ color: "var(--text-muted)", marginBottom: 6 }}>
                     航司：{item.airline || "N/A"}
                   </div>
-                  <div style={{ color: "#334155", marginBottom: 6 }}>
+                  <div style={{ color: "var(--text-muted)", marginBottom: 6 }}>
                     中转：{item.transfers === 0 ? "直飞" : item.transfers ?? "N/A"}
                   </div>
-                  <div style={{ color: "#334155", marginBottom: 6 }}>
+                  <div style={{ color: "var(--text-muted)", marginBottom: 6 }}>
                     总时长：{formatDuration(item.duration)}
                   </div>
-                  <div style={{ color: "#334155", marginBottom: 6 }}>
+                  <div style={{ color: "var(--text-muted)", marginBottom: 6 }}>
                     出发日期：{item.departure_at?.slice(0, 10) || "N/A"}
                   </div>
-                  <div style={{ color: "#334155", marginBottom: 6 }}>
+                  <div style={{ color: "var(--text-muted)", marginBottom: 6 }}>
                     出发机场：{airportLabel(item.origin_airport || item.origin)}
                   </div>
-                  <div style={{ color: "#334155" }}>
+                  <div style={{ color: "var(--text-muted)" }}>
                     到达机场：{airportLabel(item.destination_airport || item.destination)}
                   </div>
                 </div>
 
                 <div style={{ minWidth: 220, textAlign: "right" }}>
-                  <div style={{ fontSize: 14, color: "#64748b", marginBottom: 8 }}>
+                  <div style={{ fontSize: 14, color: "var(--text-muted)", marginBottom: 8 }}>
                     价格
                   </div>
                   <div style={{ fontSize: 28, fontWeight: 800, marginBottom: 10 }}>
@@ -558,8 +566,8 @@ export default function Page() {
                       rel="noreferrer"
                       style={{
                         display: "inline-block",
-                        background: "#0f172a",
-                        color: "#fff",
+                        background: "var(--button-bg)",
+                        color: "var(--button-text)",
                         textDecoration: "none",
                         borderRadius: 10,
                         padding: "10px 14px",
@@ -569,7 +577,7 @@ export default function Page() {
                       查看链接
                     </a>
                   ) : (
-                    <div style={{ color: "#64748b" }}>无链接</div>
+                    <div style={{ color: "var(--text-muted)" }}>无链接</div>
                   )}
                 </div>
               </div>
@@ -585,15 +593,17 @@ const inputStyle: React.CSSProperties = {
   width: "100%",
   padding: "12px 14px",
   borderRadius: 12,
-  border: "1px solid #cbd5e1",
+  border: "1px solid var(--border)",
+  background: "var(--card-bg)",
+  color: "var(--text)",
   fontSize: 15,
   outline: "none",
   boxSizing: "border-box",
 };
 
 const secondaryButtonStyle: React.CSSProperties = {
-  background: "#e2e8f0",
-  color: "#0f172a",
+  background: "var(--chip-bg)",
+  color: "var(--chip-text)",
   border: "none",
   borderRadius: 12,
   padding: "10px 16px",
@@ -606,5 +616,68 @@ const globalSpinStyle = `
 @keyframes spin {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
+}
+`;
+
+const themeCss = `
+:root {
+  color-scheme: light dark;
+  --page-bg: #f8fafc;
+  --text: #0f172a;
+  --text-muted: #475569;
+  --card-bg: #ffffff;
+  --card-bg-soft: #f8fafc;
+  --border: #cbd5e1;
+  --button-bg: #0f172a;
+  --button-text: #ffffff;
+  --chip-bg: #e2e8f0;
+  --chip-text: #0f172a;
+  --summary-bg: #ffffff;
+  --shadow: 0 2px 12px rgba(0,0,0,0.06);
+  --loading-bg: #eff6ff;
+  --loading-border: #93c5fd;
+  --loading-text: #1d4ed8;
+  --error-bg: #fef2f2;
+  --error-border: #fecaca;
+  --error-text: #991b1b;
+  --error-text-soft: #7f1d1d;
+  --warning-bg: #fff7ed;
+  --warning-border: #fdba74;
+  --warning-text: #9a3412;
+  --recommend-bg: linear-gradient(135deg, #f0fdf4 0%, #ecfeff 100%);
+  --recommend-border: #a7f3d0;
+  --recommend-label: #065f46;
+  --recommend-text: #134e4a;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page-bg: #020617;
+    --text: #e5e7eb;
+    --text-muted: #cbd5e1;
+    --card-bg: #0f172a;
+    --card-bg-soft: #111827;
+    --border: #334155;
+    --button-bg: #e2e8f0;
+    --button-text: #0f172a;
+    --chip-bg: #1e293b;
+    --chip-text: #e5e7eb;
+    --summary-bg: #0f172a;
+    --shadow: 0 2px 18px rgba(0,0,0,0.35);
+    --loading-bg: #082f49;
+    --loading-border: #0369a1;
+    --loading-text: #e0f2fe;
+    --error-bg: #450a0a;
+    --error-border: #7f1d1d;
+    --error-text: #fecaca;
+    --error-text-soft: #fecaca;
+    --warning-bg: #451a03;
+    --warning-border: #92400e;
+    --warning-text: #fdba74;
+    --recommend-bg: linear-gradient(135deg, #052e16 0%, #083344 100%);
+    --recommend-border: #14532d;
+    --recommend-label: #86efac;
+    --recommend-text: #ccfbf1;
+  }
 }
 `;
