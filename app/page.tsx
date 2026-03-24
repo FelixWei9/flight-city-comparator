@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 
 type SearchResult = {
   origin: string;
@@ -20,6 +20,7 @@ const AIRPORT_NAME_MAP: Record<string, string> = {
   SHA: "上海虹桥",
   PVG: "上海浦东",
   PEK: "北京首都",
+  BJS: "北京",
   PKX: "北京大兴",
   CAN: "广州白云",
   SZX: "深圳宝安",
@@ -39,8 +40,17 @@ const AIRPORT_NAME_MAP: Record<string, string> = {
   SJC: "圣何塞",
 };
 
-const CHINA_MAIN_AIRPORTS = ["SHA", "PVG", "PEK", "CAN", "SZX", "HGH", "NKG", "WUH", "XIY", "XMN"];
+const CHINA_MAIN_AIRPORTS = ["SHA", "PVG", "PEK", "BJS", "CAN", "SZX", "HGH", "NKG", "WUH", "XIY", "XMN"];
 const US_WEST_COAST = ["LAX", "SFO", "SEA", "SAN", "LAS", "SJC"];
+
+const POPULAR_ORIGIN_FILTERS = ["全部", ...CHINA_MAIN_AIRPORTS] as const;
+
+const cardStyle: React.CSSProperties = {
+  background: "#fff",
+  borderRadius: 16,
+  padding: 20,
+  boxShadow: "0 2px 12px rgba(0,0,0,0.06)",
+};
 
 function formatPrice(price: number, currency = "USD") {
   try {
@@ -80,28 +90,97 @@ export default function Page() {
   const [departureStart, setDepartureStart] = useState("2026-04-01");
   const [departureEnd, setDepartureEnd] = useState("2026-04-30");
 
+  const [directOnly, setDirectOnly] = useState(false);
+  const [maxPrice, setMaxPrice] = useState("");
+  const [originFilter, setOriginFilter] = useState<(typeof POPULAR_ORIGIN_FILTERS)[number]>("全部");
+
   const [results, setResults] = useState<SearchResult[]>([]);
   const [totalRoutesChecked, setTotalRoutesChecked] = useState(0);
   const [totalMonthCombosChecked, setTotalMonthCombosChecked] = useState(0);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [errorHint, setErrorHint] = useState("");
+  const [hasSearched, setHasSearched] = useState(false);
+
+  const filteredResults = useMemo(() => {
+    let next = [...results];
+
+    if (originFilter !== "全部") {
+      next = next.filter((item) => item.origin === originFilter);
+    }
+
+    if (maxPrice.trim()) {
+      const limit = Number(maxPrice);
+      if (!Number.isNaN(limit) && limit > 0) {
+        next = next.filter((item) => item.price <= limit);
+      }
+    }
+
+    return next;
+  }, [results, originFilter, maxPrice]);
 
   const overallCheapest = useMemo(() => {
-    if (!results.length) return null;
-    return [...results].sort((a, b) => a.price - b.price)[0];
-  }, [results]);
+    if (!filteredResults.length) return null;
+    return [...filteredResults].sort((a, b) => a.price - b.price)[0];
+  }, [filteredResults]);
+
+  const recommendedOrigin = useMemo(() => {
+    if (!filteredResults.length) return null;
+
+    const cheapestByOrigin = new Map<string, SearchResult>();
+    for (const item of filteredResults) {
+      const current = cheapestByOrigin.get(item.origin);
+      if (!current || item.price < current.price) {
+        cheapestByOrigin.set(item.origin, item);
+      }
+    }
+
+    const ranked = [...cheapestByOrigin.values()].sort((a, b) => a.price - b.price);
+    return ranked[0] || null;
+  }, [filteredResults]);
+
+  useEffect(() => {
+    runSearch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function runSearch() {
+
     setLoading(true);
     setError("");
+    setErrorHint("");
     setResults([]);
     setTotalRoutesChecked(0);
     setTotalMonthCombosChecked(0);
+    setHasSearched(true);
 
     try {
       const origins = parseCodes(originsText);
       const destinations = parseCodes(destinationsText);
+
+      if (!origins.length || !destinations.length) {
+        throw new Error("请输入至少一个出发机场和一个目的地机场代码");
+      }
+
+      const invalidCodes = [...origins, ...destinations].filter(
+        (code) => !/^[A-Z]{3}$/.test(code)
+      );
+
+      if (invalidCodes.length > 0) {
+        throw new Error(`机场代码必须是 3 位大写字母：${invalidCodes.join(", ")}`);
+      }
+
+      if (departureStart > departureEnd) {
+        throw new Error("去程开始日期不能晚于结束日期");
+      }
+
+      if (maxPrice.trim()) {
+        const limit = Number(maxPrice);
+        if (Number.isNaN(limit) || limit <= 0) {
+          throw new Error("价格上限必须是大于 0 的数字");
+        }
+      }
 
       const res = await fetch("/api/search-flights", {
         method: "POST",
@@ -113,7 +192,7 @@ export default function Page() {
           destinations,
           departureStart,
           departureEnd,
-          direct: false,
+          direct: directOnly,
           limit: 20,
           currency: "usd",
           market: "us",
@@ -130,7 +209,16 @@ export default function Page() {
       setTotalRoutesChecked(data.totalRoutesChecked || 0);
       setTotalMonthCombosChecked(data.totalMonthCombosChecked || 0);
     } catch (e: any) {
-      setError(e.message || "搜索失败");
+      const message = e.message || "搜索失败";
+      setError(message);
+
+      if (message.includes("机场代码")) {
+        setErrorHint("请确认输入的是 3 位 IATA 机场代码，例如 SHA、PVG、LAX。多个代码请用英文逗号分隔。");
+      } else if (message.includes("日期")) {
+        setErrorHint("请检查开始日期和结束日期的先后顺序。建议先用 30 天内的范围测试。");
+      } else if (message.includes("搜索失败")) {
+        setErrorHint("可能是当前日期范围没有缓存价格，或者路线过冷门。可以先试 SHA,PVG,PEK → LAX,SFO,SEA。");
+      }
     } finally {
       setLoading(false);
     }
@@ -146,6 +234,7 @@ export default function Page() {
 
   return (
     <main style={{ minHeight: "100vh", background: "#f8fafc", padding: 32 }}>
+      <style>{globalSpinStyle}</style>
       <div style={{ maxWidth: 1200, margin: "0 auto" }}>
         <h1 style={{ fontSize: 36, fontWeight: 700, marginBottom: 8 }}>
           单程最低票价搜索
@@ -170,6 +259,39 @@ export default function Page() {
             <button onClick={fillWestCoast} style={secondaryButtonStyle}>
               一键填入美国西海岸
             </button>
+          </div>
+
+          <div
+            style={{
+              display: "flex",
+              gap: 12,
+              flexWrap: "wrap",
+              alignItems: "center",
+              marginBottom: 16,
+              padding: 14,
+              borderRadius: 12,
+              background: "#f8fafc",
+              border: "1px solid #e2e8f0",
+            }}
+          >
+            <label style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 600 }}>
+              <input
+                type="checkbox"
+                checked={directOnly}
+                onChange={(e) => setDirectOnly(e.target.checked)}
+              />
+              只看直飞
+            </label>
+
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <span style={{ fontWeight: 600 }}>价格上限</span>
+              <input
+                value={maxPrice}
+                onChange={(e) => setMaxPrice(e.target.value)}
+                placeholder="例如 800"
+                style={{ ...inputStyle, width: 140 }}
+              />
+            </div>
           </div>
 
           <div
@@ -250,64 +372,140 @@ export default function Page() {
               borderRadius: 12,
               padding: 16,
               marginBottom: 24,
+              lineHeight: 1.8,
             }}
           >
-            {error}
+            <div style={{ fontWeight: 700, marginBottom: 6 }}>搜索失败</div>
+            <div>{error}</div>
+            {errorHint && <div style={{ marginTop: 8, color: "#7f1d1d" }}>{errorHint}</div>}
           </div>
         )}
 
-        {overallCheapest && (
+        {(loading || hasSearched) && (
           <div
             style={{
-              background: "#ecfeff",
-              border: "1px solid #a5f3fc",
+              background: "#fff",
               borderRadius: 16,
               padding: 20,
+              boxShadow: "0 2px 12px rgba(0,0,0,0.06)",
               marginBottom: 24,
             }}
           >
-            <div style={{ fontSize: 14, color: "#155e75", marginBottom: 8 }}>
-              当前最便宜结果
+            <div style={{ fontSize: 20, fontWeight: 700, marginBottom: 12 }}>
+              搜索摘要
             </div>
-            <div style={{ fontSize: 28, fontWeight: 700, marginBottom: 6 }}>
-              {airportLabel(overallCheapest.origin)} → {airportLabel(overallCheapest.destination)}
-            </div>
-            <div style={{ fontSize: 20, fontWeight: 700, marginBottom: 6 }}>
-              {formatPrice(overallCheapest.price, overallCheapest.currency)}
+            <div style={{ color: "#334155", marginBottom: 6 }}>
+              航线组合数：{totalRoutesChecked}
             </div>
             <div style={{ color: "#334155" }}>
-              航司：{overallCheapest.airline || "N/A"} ｜ 出发日期：
-              {overallCheapest.departure_at?.slice(0, 10) || "N/A"}
+              月份组合数：{totalMonthCombosChecked}
             </div>
           </div>
         )}
 
-        <div
-          style={{
-            background: "#fff",
-            borderRadius: 16,
-            padding: 20,
-            boxShadow: "0 2px 12px rgba(0,0,0,0.06)",
-            marginBottom: 24,
-          }}
-        >
-          <div style={{ fontSize: 20, fontWeight: 700, marginBottom: 12 }}>
-            搜索摘要
+        {(loading || hasSearched) && (
+          <div style={{ marginBottom: 16, fontWeight: 700, fontSize: 20 }}>
+            全部结果（按价格升序，{filteredResults.length} 条）
           </div>
-          <div style={{ color: "#334155", marginBottom: 6 }}>
-            航线组合数：{totalRoutesChecked}
-          </div>
-          <div style={{ color: "#334155" }}>
-            月份组合数：{totalMonthCombosChecked}
-          </div>
-        </div>
+        )}
 
-        <div style={{ marginBottom: 16, fontWeight: 700, fontSize: 20 }}>
-          全部结果（按价格升序，{results.length} 条）
-        </div>
+        {loading && (
+          <div
+            style={{
+              background: "#eff6ff",
+              border: "1px solid #93c5fd",
+              color: "#1d4ed8",
+              borderRadius: 16,
+              padding: 20,
+              marginBottom: 24,
+              display: "flex",
+              alignItems: "center",
+              gap: 14,
+            }}
+          >
+            <div
+              style={{
+                width: 18,
+                height: 18,
+                borderRadius: "50%",
+                border: "3px solid #93c5fd",
+                borderTopColor: "#1d4ed8",
+                animation: "spin 1s linear infinite",
+              }}
+            />
+            <div>
+              <div style={{ fontWeight: 700, marginBottom: 4 }}>正在搜索，请稍等……</div>
+              <div style={{ fontSize: 14 }}>正在比较多个出发地和目的地的价格组合。</div>
+            </div>
+          </div>
+        )}
 
-        <div style={{ display: "grid", gap: 16 }}>
-          {results.map((item, index) => (
+        {!loading && hasSearched && results.length === 0 && !error && (
+          <div
+            style={{
+              background: "#fff7ed",
+              border: "1px solid #fdba74",
+              color: "#9a3412",
+              borderRadius: 16,
+              padding: 20,
+              marginBottom: 24,
+              lineHeight: 1.8,
+            }}
+          >
+            没有找到符合条件的航班。<br />
+            你可以尝试：缩小机场范围、放宽日期范围，或者改成更热门的目的地（例如 LAX / SFO / SEA）。
+          </div>
+        )}
+
+        {recommendedOrigin && !loading && (
+          <div
+            style={{
+              ...cardStyle,
+              marginBottom: 24,
+              background: "linear-gradient(135deg, #f0fdf4 0%, #ecfeff 100%)",
+              border: "1px solid #a7f3d0",
+            }}
+          >
+            <div style={{ fontSize: 14, color: "#065f46", marginBottom: 8 }}>自动推荐</div>
+            <div style={{ fontSize: 26, fontWeight: 800, marginBottom: 8 }}>
+              推荐从 {airportLabel(recommendedOrigin.origin)} 出发
+            </div>
+            <div style={{ color: "#134e4a", lineHeight: 1.8 }}>
+              当前筛选条件下，这个出发机场的最低价最好：
+              <strong> {formatPrice(recommendedOrigin.price, recommendedOrigin.currency)}</strong>
+              ，目的地为 {airportLabel(recommendedOrigin.destination)}，
+              出发日期为 {recommendedOrigin.departure_at?.slice(0, 10) || "N/A"}。
+            </div>
+          </div>
+        )}
+
+        {results.length > 0 && (
+          <div style={{ marginBottom: 16 }}>
+            <div style={{ fontWeight: 700, marginBottom: 10 }}>出发城市筛选</div>
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+              {POPULAR_ORIGIN_FILTERS.map((code) => (
+                <button
+                  key={code}
+                  onClick={() => setOriginFilter(code)}
+                  style={{
+                    border: "none",
+                    borderRadius: 999,
+                    padding: "10px 14px",
+                    cursor: "pointer",
+                    fontWeight: 600,
+                    background: originFilter === code ? "#0f172a" : "#e2e8f0",
+                    color: originFilter === code ? "#fff" : "#0f172a",
+                  }}
+                >
+                  {code === "全部" ? code : airportLabel(code)}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {filteredResults.length > 0 && <div style={{ display: "grid", gap: 16 }}>
+          {filteredResults.map((item, index) => (
             <div
               key={index}
               style={{
@@ -377,7 +575,7 @@ export default function Page() {
               </div>
             </div>
           ))}
-        </div>
+        </div>}
       </div>
     </main>
   );
@@ -403,3 +601,10 @@ const secondaryButtonStyle: React.CSSProperties = {
   fontSize: 14,
   fontWeight: 600,
 };
+
+const globalSpinStyle = `
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+`;
