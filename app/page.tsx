@@ -287,6 +287,7 @@ export default function Page() {
                 type="checkbox"
                 checked={directOnly}
                 onChange={(e) => setDirectOnly(e.target.checked)}
+                style={{ width: 18, height: 18 }}
               />
               只看直飞
             </label>
@@ -598,6 +599,7 @@ const inputStyle: React.CSSProperties = {
   color: "var(--text)",
   fontSize: 15,
   outline: "none",
+  caretColor: "var(--text)",
   boxSizing: "border-box",
 };
 
@@ -621,7 +623,7 @@ const globalSpinStyle = `
 
 const themeCss = `
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --page-bg: #f8fafc;
   --text: #0f172a;
   --text-muted: #475569;
@@ -652,6 +654,7 @@ const themeCss = `
 
 @media (prefers-color-scheme: dark) {
   :root {
+    color-scheme: dark;
     --page-bg: #020617;
     --text: #e5e7eb;
     --text-muted: #cbd5e1;
@@ -678,6 +681,37 @@ const themeCss = `
     --recommend-border: #14532d;
     --recommend-label: #86efac;
     --recommend-text: #ccfbf1;
+  }
+}
+
+
+input,
+select,
+textarea,
+button {
+  font: inherit;
+}
+
+input::placeholder {
+  color: var(--text-muted);
+  opacity: 0.7;
+}
+
+input[type="checkbox"] {
+  accent-color: var(--button-bg);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--button-bg);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--button-bg) 18%, transparent);
+}
+
+@media (prefers-color-scheme: dark) {
+  input::placeholder {
+    color: #94a3b8;
+    opacity: 0.9;
   }
 }
 `;
